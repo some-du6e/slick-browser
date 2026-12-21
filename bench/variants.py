@@ -2,7 +2,7 @@
 import shutil, subprocess
 def run(*a, **k): subprocess.run(a, cwd='head', check=True, **k)
 def build(): run('node', 'scripts/build.ts', stdout=subprocess.DEVNULL)
-run('git', 'fetch', '-q', '--depth', '1', 'origin', '07754dba4b3ca54f40e306937a2de59966b3c44e')
+run('git', 'fetch', '-q', '--depth', '1', 'origin', 'e97dd4d005d010ab0dbaf1bf0bd78790d8de830b')
 run('git', 'checkout', '-q', 'FETCH_HEAD', '--', 'src'); build()
 shutil.copytree('head/dist/desktop', 'first/dist/desktop')
 f = 'head/src/desktop/windowFirst.ts'; s = open(f).read(); a = 'const CHECK_SETTINGS = true;'
