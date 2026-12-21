@@ -25,8 +25,8 @@ app.whenReady().then(() => {
   mark('app-ready');
   if (process.env.BENCH_TRACE) {
     const { contentTracing } = require('electron'); const f = process.env.BENCH_TRACE;
-    contentTracing.startRecording({ included_categories: ['*', 'disabled-by-default-devtools.timeline', 'disabled-by-default-viz.gpu_composite_time'], excluded_categories: ['v8.wasm'] }).then(() => mark('trace-on'));
-    setTimeout(() => { require('fs').writeFileSync(f + '.sync', JSON.stringify({ wall: Date.now(), mono: Number(process.hrtime.bigint()) / 1000 })); contentTracing.stopRecording(f).then(() => console.log('BENCH trace-done 1')); }, 1800);
+    contentTracing.startRecording({ included_categories: ['*'], excluded_categories: ['v8.wasm'] }).then(() => mark('trace-on'));
+    setTimeout(() => { require('fs').writeFileSync(f + '.sync', JSON.stringify({ wall: Date.now(), mono: Number(process.hrtime.bigint()) / 1000 })); contentTracing.stopRecording(f).then(() => console.log('BENCH trace-done 1')); }, 1300);
   }
   const seen = {};
   session.defaultSession.webRequest.onErrorOccurred({ urls: ['<all_urls>'] }, (d) => {

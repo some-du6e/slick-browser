@@ -36,7 +36,7 @@ const launch = (b, verbose, prof, trace) => new Promise((resolve) => {
   const shots = verbose ? [350, 450, 550, 650, 750, 900, 1200].map((ms) => setTimeout(() => png(`shots/${prof ? 'later' : 'first'}-${b}-${ms}.png`), ms)) : [];
   const finish = () => { if (done) return; done = true; clearTimeout(timer); clearInterval(eye); shots.forEach(clearTimeout); try { process.kill(-child.pid, 'SIGKILL'); } catch {} setTimeout(() => resolve(out), 400); };
   out.t0 = t0;
-  const timer = setTimeout(finish, verbose ? 14000 : 7000);
+  const timer = setTimeout(finish, trace ? 30000 : verbose ? 14000 : 7000);
   const read = (d) => { for (const line of String(d).split('\n')) {
     const m = /BENCH (\S+) (-?\d+)$/.exec(line.trim());
     if (m) out[m[1]] ??= Number(m[2]);
@@ -56,7 +56,7 @@ for (const b of builds) {
   console.log(`RESULT each ${b} px-layout ${runs[b].map((r) => r['px-layout']).join(' ')}`);
   await launch(b, true, true);
   const o = await launch(b, false, false, true);
-  try { console.log(execFileSync('node', ['bench/trace.cjs', `shots/${b}.trace.json`, b, String(o.t0)], { encoding: 'utf8', maxBuffer: 1e8 })); } catch (e) { console.log('TRACE failed', b, String(e).slice(0, 300)); }
+  writeFileSync(`shots/${b}.t0`, String(o.t0)); console.log('RESULT traced', b, o['trace-done'] ?? 'NO');
 }
 for (const [title, f] of [['spawn', (r, k) => r[k]], ['client-load', (r, k) => r[k] - r['client-load']]]) {
   console.log(`\nRESULT ms since ${title}, median (min-max)\nRESULT mark | ${builds.join(' | ')}`);

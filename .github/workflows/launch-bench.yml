@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        builds: ['stock,head,head+disable-gpu,head+in-process-gpu', 'head+in-process-gpu,head+disable-gpu,head,stock']
+        builds: ['stock,head,skel,skel+disable-gpu', 'skel+disable-gpu,skel,head,stock']
         natural: ['1']
     steps:
       - uses: actions/checkout@v7
