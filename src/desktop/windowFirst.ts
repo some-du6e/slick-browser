@@ -15,22 +15,41 @@ type Recorded = {
   noGpu: boolean;
 };
 const FILE = 'pre-ready.json';
+const CHECK_SETTINGS = true;
 
 export function bootKey(asar: string, profile: string): string {
-  const hash = createHash('sha256');
+  const digest = (value: unknown) =>
+    createHash('sha256')
+      .update(JSON.stringify(value) ?? '')
+      .digest('hex')
+      .slice(0, 12);
   const { size, mtimeMs } = fs.statSync(asar);
-  hash.update(JSON.stringify([asar, size, mtimeMs, process.versions.electron, process.argv.slice(1)]));
-  try {
-    hash.update(fs.readFileSync(path.join(profile, 'local-settings.json')));
-  } catch {}
-  return hash.digest('hex');
+  const parts: Record<string, string> = {
+    asar: digest([asar, size, mtimeMs]),
+    electron: process.versions.electron,
+    argv: digest(process.argv.slice(1)),
+  };
+  if (CHECK_SETTINGS) {
+    try {
+      const settings = JSON.parse(fs.readFileSync(path.join(profile, 'local-settings.json'), 'utf8'));
+      for (const [name, value] of Object.entries(settings)) parts[`setting ${name}`] = digest(value);
+    } catch (error) {
+      parts.settings = String((error as NodeJS.ErrnoException).code);
+    }
+  }
+  return JSON.stringify(parts);
 }
 
 export function readRecorded(dir: string, key: string): Recorded | null {
   try {
     const value = JSON.parse(fs.readFileSync(path.join(dir, FILE), 'utf8')) as Recorded;
-    return value.key === key ? value : null;
-  } catch {
+    if (value.key === key) return value;
+    const [was, now] = [JSON.parse(value.key), JSON.parse(key)];
+    const names = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((name) => was[name] !== now[name]);
+    console.log('[slick] window not first, changed:', names.join(', '));
+    return null;
+  } catch (error) {
+    console.log('[slick] window not first:', String(error).slice(0, 120));
     return null;
   }
 }

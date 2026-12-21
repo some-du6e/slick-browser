@@ -374,6 +374,7 @@ async function startSlack(asar: string) {
   const key = bootKey(asar, profileDir());
   const recorded = readRecorded(settingsDir(), key);
   const skeleton = readSkeleton(settingsDir());
+  console.log('[slick] window check', !!recorded, !!skeleton, earlyShow(profileDir(), false));
   if (recorded && skeleton && earlyShow(profileDir(), false) === 'show') {
     replay(recorded);
     allowMediaKeys(app.commandLine);
