@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BaseWindow, protocol, screen, View } from 'electron';
+import { app, BaseWindow, protocol, View } from 'electron';
 import { placeBlock, type Skeleton } from './skeleton.ts';
 
 type Recorded = {
@@ -16,6 +16,7 @@ type Recorded = {
 };
 const FILE = 'pre-ready.json';
 const CHECK_SETTINGS = true;
+const HANDOVER_MS = 200;
 
 export function bootKey(asar: string, profile: string): string {
   const digest = (value: unknown) =>
@@ -113,7 +114,6 @@ export function loadLate(load: () => void): void {
 }
 
 export function splash(skeleton: Skeleton, bounds?: Electron.Rectangle): BaseWindow {
-  const area = screen.getPrimaryDisplay().workArea;
   const size = { width: 1200, height: 800 };
   const window = new BaseWindow({
     ...(bounds ?? size),
@@ -122,7 +122,6 @@ export function splash(skeleton: Skeleton, bounds?: Electron.Rectangle): BaseWin
     backgroundColor: skeleton.background,
     title: 'Slack',
   });
-  if (bounds && (bounds.x > area.x + area.width || bounds.y > area.y + area.height)) window.center();
   const { width, height } = window.contentView.getBounds();
   window.contentView.setBackgroundColor(skeleton.background);
   for (const block of skeleton.blocks) {
@@ -133,4 +132,17 @@ export function splash(skeleton: Skeleton, bounds?: Electron.Rectangle): BaseWin
   }
   window.show();
   return window;
+}
+
+/** Keeps the splash in front until the real window underneath has had time to draw its own outline. */
+export function handOver(early: BaseWindow, window: Electron.BrowserWindow): void {
+  const close = () => {
+    if (!early.isDestroyed()) early.destroy();
+  };
+  window.once('show', () => {
+    if (!early.isDestroyed()) early.moveTop();
+    setTimeout(close, HANDOVER_MS);
+  });
+  window.once('closed', close);
+  setTimeout(close, 5_000);
 }

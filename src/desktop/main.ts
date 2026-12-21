@@ -6,7 +6,7 @@ import { createRequire, flushCompileCache } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, clipboard, dialog, protocol, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, protocol, screen, shell } from 'electron';
 import { broadcast, setBootSettingsCache, setupBridge, setupDiagnosticsBridge, setupUpdaterBridge } from './bridge.js';
 import { mainPlugins, pluginMeta } from './mainPlugins.generated.js';
 import {
@@ -37,13 +37,13 @@ import type { Updater } from './updater.js';
 import { allowMediaKeys } from './mediaKeys.js';
 import { focusClientWindow, openSettings } from './openSettings.js';
 import { configDir, profileDir, settingsDir } from './paths.js';
-import { bootKey, loadLate, readRecorded, record, replay, save, splash } from './windowFirst.ts';
+import { bootKey, handOver, loadLate, readRecorded, record, replay, save, splash } from './windowFirst.ts';
 import { readSkeleton } from './skeleton.ts';
-import { earlyShow } from './earlyShow.ts';
+import { earlyShow, launchedAtLogin, savedBounds } from './earlyShow.ts';
 import { markCodeHealthy, readShell } from './codeBoot.ts';
 import { clearStaleProfileLock } from './profileLock.ts';
 
-const SPLASH_WAIT_MS = 40;
+const SPLASH_WAIT_MS = 80;
 const RELEASES_URL = 'https://github.com/3kh0/slick/releases';
 
 const cjsRequire = createRequire(import.meta.url);
@@ -374,17 +374,20 @@ async function startSlack(asar: string) {
   const key = bootKey(asar, profileDir());
   const recorded = readRecorded(settingsDir(), key);
   const skeleton = readSkeleton(settingsDir());
-  console.log('[slick] window check', !!recorded, !!skeleton, earlyShow(profileDir(), false));
-  if (recorded && skeleton && earlyShow(profileDir(), false) === 'show') {
+  const how = inBackground() ? null : earlyShow(profileDir(), launchedAtLogin(app));
+  if (recorded && skeleton && how === 'show') {
     replay(recorded);
     allowMediaKeys(app.commandLine);
     void app.whenReady().then(() => {
-      const early = splash(skeleton);
+      const early = splash(
+        skeleton,
+        savedBounds(
+          profileDir(),
+          screen.getAllDisplays().map((display) => display.workArea),
+        ),
+      );
       console.log('[slick] window first');
-      app.once('browser-window-created', (_event, window) => {
-        window.once('show', () => setTimeout(() => early.destroy(), 150));
-        setTimeout(() => !early.isDestroyed() && early.destroy(), 5_000);
-      });
+      app.once('browser-window-created', (_event, window) => handOver(early, window));
       setTimeout(() => {
         try {
           loadLate(() => cjsRequire(asar));

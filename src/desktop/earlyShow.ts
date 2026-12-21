@@ -40,6 +40,24 @@ export function earlyShow(profile: string, atLogin: boolean): EarlyShow {
   return maximized ? 'maximize' : 'show';
 }
 
+/** Where Slack will put its main window, when it saved a place that is still on a display. */
+export function savedBounds(profile: string, areas: Electron.Rectangle[]): Electron.Rectangle | undefined {
+  const { x, y, width, height } = record(record(savedSettings(profile)?.mainWindowSettings).bounds);
+  if (![x, y, width, height].every(Number.isFinite) || width < 300 || height < 300) return undefined;
+  const inside = areas.some(
+    (area) => x >= area.x && y >= area.y && x + width <= area.x + area.width && y + height <= area.y + area.height,
+  );
+  return inside ? { x, y, width, height } : undefined;
+}
+
+/** Slack's own login launches carry --startup, except on macOS. */
+export function launchedAtLogin(app: Electron.App): boolean {
+  return (
+    process.argv.some((arg) => arg === '--startup' || arg === '-u') ||
+    (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin)
+  );
+}
+
 export function showEarly(window: BrowserWindow, how: EarlyShow): void {
   if (!how) return;
   // Slack restores the window's place in the same turn it creates it.
