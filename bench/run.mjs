@@ -33,7 +33,7 @@ const launch = (b, verbose, prof, trace) => new Promise((resolve) => {
     if (n >= 1) out['px-window'] ??= at;
     if (colours(0.1) >= 2 && !out['px-layout']) { out['px-layout'] = at; if (verbose) png(`shots/${prof ? 'later' : 'first'}-${b}-layout-${at}.png`); }
   }, 8);
-  const shots = verbose ? [350, 450, 550, 650, 750, 900, 1200].map((ms) => setTimeout(() => png(`shots/${prof ? 'later' : 'first'}-${b}-${ms}.png`), ms)) : [];
+  const shots = verbose ? [150, 250, 350, 400, 450, 500, 550, 600, 650, 700, 750, 900].map((ms) => setTimeout(() => png(`shots/${prof ? 'later' : 'first'}-${b}-${ms}.png`), ms)) : [];
   const finish = () => { if (done) return; done = true; clearTimeout(timer); clearInterval(eye); shots.forEach(clearTimeout); try { process.kill(-child.pid, 'SIGKILL'); } catch {} setTimeout(() => resolve(out), 400); };
   out.t0 = t0;
   const timer = setTimeout(finish, trace ? 30000 : verbose ? 14000 : 7000);
