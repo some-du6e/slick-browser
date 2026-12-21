@@ -1,0 +1,113 @@
+// Prototype. Slack's code normally loads before Electron can open a window. Replay what Slack set up before
+// app-ready last launch, show its outline, then load Slack. Any change to Slack or its settings means a normal boot.
+
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { app, BaseWindow, protocol, screen, View } from 'electron';
+import { placeBlock, type Skeleton } from './skeleton.ts';
+
+type Recorded = {
+  key: string;
+  switches: [string, string][];
+  schemes: Electron.CustomScheme[];
+  sandbox: boolean;
+  noGpu: boolean;
+};
+const FILE = 'pre-ready.json';
+
+export function bootKey(asar: string, profile: string): string {
+  const hash = createHash('sha256');
+  const { size, mtimeMs } = fs.statSync(asar);
+  hash.update(JSON.stringify([asar, size, mtimeMs, process.versions.electron, process.argv.slice(1)]));
+  try {
+    hash.update(fs.readFileSync(path.join(profile, 'local-settings.json')));
+  } catch {}
+  return hash.digest('hex');
+}
+
+export function readRecorded(dir: string, key: string): Recorded | null {
+  try {
+    const value = JSON.parse(fs.readFileSync(path.join(dir, FILE), 'utf8')) as Recorded;
+    return value.key === key ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Runs `load` as a normal boot and notes what it set up before app-ready. */
+export function record(load: () => void): Omit<Recorded, 'key'> {
+  const seen: Omit<Recorded, 'key'> = { switches: [], schemes: [], sandbox: false, noGpu: false };
+  const { appendSwitch } = app.commandLine;
+  const { registerSchemesAsPrivileged } = protocol;
+  const { enableSandbox, disableHardwareAcceleration } = app;
+  app.commandLine.appendSwitch = (name: string, value?: string) => {
+    seen.switches.push([name, value ?? '']);
+    appendSwitch.call(app.commandLine, name, value);
+  };
+  protocol.registerSchemesAsPrivileged = (list) => {
+    seen.schemes.push(...list);
+    registerSchemesAsPrivileged.call(protocol, list);
+  };
+  app.enableSandbox = () => ((seen.sandbox = true), enableSandbox.call(app));
+  app.disableHardwareAcceleration = () => ((seen.noGpu = true), disableHardwareAcceleration.call(app));
+  try {
+    load();
+  } finally {
+    app.commandLine.appendSwitch = appendSwitch;
+    app.enableSandbox = enableSandbox;
+    app.disableHardwareAcceleration = disableHardwareAcceleration;
+  }
+  return seen;
+}
+
+export function save(dir: string, recorded: Recorded): void {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, FILE), JSON.stringify(recorded));
+}
+
+export function replay(recorded: Recorded): void {
+  for (const [name, value] of recorded.switches) app.commandLine.appendSwitch(name, value);
+  protocol.registerSchemesAsPrivileged(recorded.schemes);
+  if (recorded.sandbox) app.enableSandbox();
+  if (recorded.noGpu) app.disableHardwareAcceleration();
+}
+
+/** Loads Slack after app-ready as though it were still before it. */
+export function loadLate(load: () => void): void {
+  const before = new Set(app.listeners('ready'));
+  const { isReady } = app;
+  app.isReady = () => false;
+  app.enableSandbox = () => {};
+  app.disableHardwareAcceleration = () => {};
+  protocol.registerSchemesAsPrivileged = () => {};
+  try {
+    load();
+  } finally {
+    app.isReady = isReady;
+  }
+  for (const listener of app.listeners('ready')) if (!before.has(listener)) listener.call(app, {}, {});
+}
+
+export function splash(skeleton: Skeleton, bounds?: Electron.Rectangle): BaseWindow {
+  const area = screen.getPrimaryDisplay().workArea;
+  const size = { width: 1200, height: 800 };
+  const window = new BaseWindow({
+    ...(bounds ?? size),
+    show: false,
+    frame: false,
+    backgroundColor: skeleton.background,
+    title: 'Slack',
+  });
+  if (bounds && (bounds.x > area.x + area.width || bounds.y > area.y + area.height)) window.center();
+  const { width, height } = window.contentView.getBounds();
+  window.contentView.setBackgroundColor(skeleton.background);
+  for (const block of skeleton.blocks) {
+    const view = new View();
+    view.setBackgroundColor(block.color);
+    window.contentView.addChildView(view);
+    view.setBounds(placeBlock(block, width || size.width, height || size.height));
+  }
+  window.show();
+  return window;
+}

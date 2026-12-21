@@ -36,10 +36,14 @@ import type { SlackUpdater } from './slackUpdater.js';
 import type { Updater } from './updater.js';
 import { allowMediaKeys } from './mediaKeys.js';
 import { focusClientWindow, openSettings } from './openSettings.js';
-import { configDir, settingsDir } from './paths.js';
+import { configDir, profileDir, settingsDir } from './paths.js';
+import { bootKey, loadLate, readRecorded, record, replay, save, splash } from './windowFirst.ts';
+import { readSkeleton } from './skeleton.ts';
+import { earlyShow } from './earlyShow.ts';
 import { markCodeHealthy, readShell } from './codeBoot.ts';
 import { clearStaleProfileLock } from './profileLock.ts';
 
+const SPLASH_WAIT_MS = 40;
 const RELEASES_URL = 'https://github.com/3kh0/slick/releases';
 
 const cjsRequire = createRequire(import.meta.url);
@@ -354,10 +358,7 @@ async function startSlack(asar: string) {
     `[slick] ${version} (Electron ${process.versions.electron}) loading Slack (Electron ${slackElectron || '?'}) from ${asar}`,
   );
 
-  try {
-    cjsRequire(asar);
-    allowMediaKeys(app.commandLine);
-  } catch (error) {
+  const failed = (error: unknown) => {
     console.error('[slick] failed to load Slack:', error);
     app.whenReady().then(() => {
       dialog.showMessageBoxSync({
@@ -369,5 +370,35 @@ async function startSlack(asar: string) {
       });
       app.exit(1);
     });
+  };
+  const key = bootKey(asar, profileDir());
+  const recorded = readRecorded(settingsDir(), key);
+  const skeleton = readSkeleton(settingsDir());
+  if (recorded && skeleton && earlyShow(profileDir(), false) === 'show') {
+    replay(recorded);
+    allowMediaKeys(app.commandLine);
+    void app.whenReady().then(() => {
+      const early = splash(skeleton);
+      console.log('[slick] window first');
+      app.once('browser-window-created', (_event, window) => {
+        window.once('show', () => setTimeout(() => early.destroy(), 150));
+        setTimeout(() => !early.isDestroyed() && early.destroy(), 5_000);
+      });
+      setTimeout(() => {
+        try {
+          loadLate(() => cjsRequire(asar));
+        } catch (error) {
+          failed(error);
+        }
+      }, SPLASH_WAIT_MS);
+    });
+    return;
+  }
+  try {
+    const seen = record(() => cjsRequire(asar));
+    allowMediaKeys(app.commandLine);
+    setTimeout(() => save(settingsDir(), { key: bootKey(asar, profileDir()), ...seen }), 2_500).unref();
+  } catch (error) {
+    failed(error);
   }
 }
