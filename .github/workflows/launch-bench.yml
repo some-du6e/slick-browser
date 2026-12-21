@@ -8,6 +8,10 @@ jobs:
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        builds: ['stock,head,marks,nojs', 'stock,head,late,bare']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -23,4 +27,5 @@ jobs:
           (cd base && ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile && node scripts/build.ts) & b=$!
           (curl -fsSLo slack.deb https://downloads.slack-edge.com/desktop-releases/linux/x64/4.53.304/slack-desktop-4.53.304-amd64.deb && dpkg-deb -x slack.deb slack) & c=$!
           wait $a; wait $b; wait $c
-      - run: SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" xvfb-run -a node bench/run.mjs
+      - run: python3 bench/variants.py
+      - run: BUILDS=${{ matrix.builds }} SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" xvfb-run -a node bench/run.mjs

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
 const electron = createRequire(path.resolve('head/package.json'))('electron');
-const rounds = Number(process.env.ROUNDS ?? 6), builds = ['stock', 'base', 'head'], runs = { stock: [], base: [], head: [] };
+const rounds = Number(process.env.ROUNDS ?? 10), builds = process.env.BUILDS.split(','), runs = Object.fromEntries(builds.map((b) => [b, []]));
 const profiles = {};
 for (const b of builds) {
   profiles[b] = mkdtempSync(path.join(os.tmpdir(), `slick-${b}-`));
@@ -24,15 +24,15 @@ const launch = (b, verbose) => new Promise((resolve) => {
     const m = /BENCH (\S+) (-?\d+)$/.exec(line.trim());
     if (m) out[m[1]] ??= Number(m[2]);
     if (verbose && /^(BENCH|PAGE|NAV)|rror/.test(line.trim())) console.log(`${b}| ${line.slice(0, 220)}`);
-    if (out['plugins-running'] || (b === 'stock' && out['first-contentful-paint'])) setTimeout(finish, 500);
+    if (out['plugins-running'] || (['stock', 'bare', 'nojs'].includes(b) && out['first-paint'])) setTimeout(finish, 500);
   } };
   child.stdout.on('data', read); child.stderr.on('data', read); child.on('exit', finish);
 });
 for (const b of builds) await launch(b, true); // warm-up, not counted
-for (let i = 0; i < rounds; i++) for (const b of [...builds.slice(i % 3), ...builds.slice(0, i % 3)]) runs[b].push(await launch(b, false));
+for (let i = 0; i < rounds; i++) for (const b of [...builds.slice(i % builds.length), ...builds.slice(0, i % builds.length)]) runs[b].push(await launch(b, false));
 const med = (a) => { a = a.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? `${a[a.length >> 1]} (${a[0]}-${a.at(-1)}, n=${a.length})` : '-'; };
 const keys = [...new Set(builds.flatMap((b) => runs[b].flatMap(Object.keys)))];
-console.log('\nms since spawn, median (min-max)\nmark | stock | base | head');
-for (const k of keys) console.log(`${k} | ${med(runs.stock.map((r) => r[k]))} | ${med(runs.base.map((r) => r[k]))} | ${med(runs.head.map((r) => r[k]))}`);
-console.log('\nms since the client page began loading\nmark | stock | base | head');
-for (const k of keys) { const d = (b) => med(runs[b].map((r) => r[k] - r['client-load'])); console.log(`${k} | ${d('stock')} | ${d('base')} | ${d('head')}`); }
+for (const [title, f] of [['spawn', (r, k) => r[k]], ['client-load', (r, k) => r[k] - r['client-load']]]) {
+  console.log(`\nRESULT ms since ${title}, median (min-max)\nRESULT mark | ${builds.join(' | ')}`);
+  for (const k of keys) console.log(`RESULT ${k} | ${builds.map((b) => med(runs[b].map((r) => f(r, k)))).join(' | ')}`);
+}
