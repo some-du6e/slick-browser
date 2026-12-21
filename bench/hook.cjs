@@ -26,9 +26,11 @@ app.on('web-contents-created', (_e, c) => {
 });
 app.on('browser-window-created', (_e, w) => {
   mark('window');
+  w.once('show', () => mark('shown'));
+  if (w.isVisible()) mark('shown');
   // Signed out, Slack opens its first-run page; go to the client from there. API calls are blocked below.
   w.webContents.on('did-navigate', () => {
-    if (forced) return;
+    if (forced || process.env.NATURAL) return;
     forced = true;
     setImmediate(() => { mark('client-load'); w.loadURL('https://app.slack.com/client/T00000000/C00000000').catch(() => {}); });
   });

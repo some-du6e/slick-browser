@@ -11,7 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        builds: ['stock,head,notrackoff,nomatch,allow', 'allow,nomatch,notrackoff,head,stock']
+        builds: ['stock,base,head', 'head,base,stock']
+        natural: ['', '1']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -28,4 +29,4 @@ jobs:
           (curl -fsSLo slack.deb https://downloads.slack-edge.com/desktop-releases/linux/x64/4.53.304/slack-desktop-4.53.304-amd64.deb && dpkg-deb -x slack.deb slack) & c=$!
           wait $a; wait $b; wait $c
       - run: python3 bench/variants.py
-      - run: BUILDS=${{ matrix.builds }} SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" xvfb-run -a node bench/run.mjs
+      - run: NATURAL=${{ matrix.natural }} BUILDS=${{ matrix.builds }} SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" xvfb-run -a node bench/run.mjs
