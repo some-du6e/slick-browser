@@ -29,7 +29,7 @@ jobs:
           (curl -fsSLo slack.deb https://downloads.slack-edge.com/desktop-releases/linux/x64/4.53.304/slack-desktop-4.53.304-amd64.deb && dpkg-deb -x slack.deb slack) & c=$!
           wait $a; wait $b; wait $c
       - run: python3 bench/variants.py
-      - run: mkdir -p /tmp/fb && (Xvfb :77 -screen 0 1280x960x24 -fbdir /tmp/fb >/dev/null 2>&1 &) && sleep 2
+      - run: mkdir -p /tmp/fb && (Xvfb :77 -screen 0 1280x960x24 -fbdir /tmp/fb >/dev/null 2>&1 &) && sleep 2 && sudo apt-get install -y -q openbox picom >/dev/null && export DISPLAY=:77 && (openbox >/dev/null 2>&1 &) && sleep 1 && (picom --backend xrender --config /dev/null >/tmp/picom.log 2>&1 &) && sleep 1 && pgrep -a 'openbox|picom'
       - run: DISPLAY=:77 SEED=1 NATURAL=${{ matrix.natural }} BUILDS='${{ matrix.builds }}' SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" node bench/run.mjs
       - uses: actions/upload-artifact@v7
         if: always()
