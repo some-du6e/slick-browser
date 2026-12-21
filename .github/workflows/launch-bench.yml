@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        builds: ['stock,head,noskel,noearly,dbg', 'dbg,noearly,noskel,head,stock', 'noskel,stock,dbg,head,noearly']
+        builds: ['stock,head,head+disable-gpu,head+in-process-gpu', 'head+in-process-gpu,head+disable-gpu,head,stock']
         natural: ['1']
     steps:
       - uses: actions/checkout@v7
@@ -30,7 +30,7 @@ jobs:
           wait $a; wait $b; wait $c
       - run: python3 bench/variants.py
       - run: mkdir -p /tmp/fb && (Xvfb :77 -screen 0 1280x960x24 -fbdir /tmp/fb >/dev/null 2>&1 &) && sleep 2
-      - run: DISPLAY=:77 SEED=1 NATURAL=${{ matrix.natural }} BUILDS=${{ matrix.builds }} SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" node bench/run.mjs
+      - run: DISPLAY=:77 SEED=1 NATURAL=${{ matrix.natural }} BUILDS='${{ matrix.builds }}' SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" node bench/run.mjs
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "shots-${{ strategy.job-index }}", path: shots }
