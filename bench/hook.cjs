@@ -1,0 +1,26 @@
+// electron -r hook: observes launch from outside either build
+const { app, session } = require('electron');
+const path = require('path');
+const t0 = Number(process.env.BENCH_T0);
+const mark = (name, at = Date.now()) => console.log(`BENCH ${name} ${Math.round(at - t0)}`);
+app.whenReady().then(() => {
+  mark('app-ready');
+  session.defaultSession.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'probe.js') });
+});
+let forced = false;
+app.on('web-contents-created', (_e, c) => {
+  c.on('console-message', (e) => {
+    const m = e.message ?? '';
+    if (m.startsWith('BENCH ')) console.log(m.replace(/ (\d+(\.\d+)?)$/, (_, n) => ` ${Math.round(Number(n) - t0)}`));
+    else if (m.includes('React patched')) mark('react-patched');
+    else if (/plugins running/.test(m)) mark('plugins-running');
+    else if (m.includes('[slick]')) console.log('PAGE', m.slice(0, 200));
+  });
+  c.on('did-navigate', (_e, url) => console.log('NAV', url.split('?')[0]));
+});
+app.on('browser-window-created', (_e, w) => {
+  mark('window');
+  if (forced) return;
+  forced = true;
+  setImmediate(() => w.loadURL('https://app.slack.com/client/T00000000/C00000000').catch(() => {}));
+});

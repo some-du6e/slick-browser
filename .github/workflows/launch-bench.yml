@@ -1,0 +1,26 @@
+name: Launch bench
+on:
+  push:
+    branches: [bench/launch-first-frame]
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: { path: head, ref: perf/launch-first-frame }
+      - uses: actions/checkout@v7
+        with: { path: base, repository: 3kh0/slick, ref: 2e5fdb8 }
+      - uses: actions/setup-node@v7
+        with: { node-version: '24' }
+      - uses: oven-sh/setup-bun@v2
+      - name: Build both and unpack Slack
+        run: |
+          (cd head && bun install --frozen-lockfile && node node_modules/electron/install.js && node scripts/build.ts) & a=$!
+          (cd base && ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile && node scripts/build.ts) & b=$!
+          (curl -fsSLo slack.deb https://downloads.slack-edge.com/desktop-releases/linux/x64/4.53.304/slack-desktop-4.53.304-amd64.deb && dpkg-deb -x slack.deb slack) & c=$!
+          wait $a; wait $b; wait $c
+      - run: SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" xvfb-run -a node bench/run.mjs
