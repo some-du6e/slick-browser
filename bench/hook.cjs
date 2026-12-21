@@ -5,6 +5,11 @@ const t0 = Number(process.env.BENCH_T0);
 const mark = (name, at = Date.now()) => console.log(`BENCH ${name} ${Math.round(at - t0)}`);
 app.whenReady().then(() => {
   mark('app-ready');
+  const seen = {};
+  session.defaultSession.webRequest.onErrorOccurred({ urls: ['<all_urls>'] }, (d) => {
+    const u = new URL(d.url); const k = u.host + u.pathname.split('/').slice(0, 2).join('/') + ' ' + d.error;
+    if (!seen[k]) { seen[k] = 1; console.log('NAV failed', k, Date.now() - t0); }
+  });
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://*.slack.com/api/*'] }, (_d, cb) => cb({ cancel: true }));
   session.defaultSession.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'probe.js') });
 });
