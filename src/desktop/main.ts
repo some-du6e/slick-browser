@@ -37,13 +37,12 @@ import type { Updater } from './updater.js';
 import { allowMediaKeys } from './mediaKeys.js';
 import { focusClientWindow, openSettings } from './openSettings.js';
 import { configDir, profileDir, settingsDir } from './paths.js';
-import { bootKey, handOver, loadLate, readRecorded, record, replay, save, splash } from './windowFirst.ts';
+import { bootKey, handOver, loadLate, readRecorded, record, replay, save, splash, whenDrawn } from './windowFirst.ts';
 import { readSkeleton } from './skeleton.ts';
 import { earlyShow, launchedAtLogin, savedBounds } from './earlyShow.ts';
 import { markCodeHealthy, readShell } from './codeBoot.ts';
 import { clearStaleProfileLock } from './profileLock.ts';
 
-const SPLASH_WAIT_MS = 80;
 const RELEASES_URL = 'https://github.com/3kh0/slick/releases';
 
 const cjsRequire = createRequire(import.meta.url);
@@ -388,13 +387,13 @@ async function startSlack(asar: string) {
       );
       console.log('[slick] window first');
       app.once('browser-window-created', (_event, window) => handOver(early, window));
-      setTimeout(() => {
+      whenDrawn(() => {
         try {
           loadLate(() => cjsRequire(asar));
         } catch (error) {
           failed(error);
         }
-      }, SPLASH_WAIT_MS);
+      });
     });
     return;
   }

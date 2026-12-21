@@ -17,6 +17,8 @@ type Recorded = {
 const FILE = 'pre-ready.json';
 const CHECK_SETTINGS = true;
 const HANDOVER_MS = 200;
+const FRAME_MS = 50;
+const MAX_DRAW_MS = 250;
 
 export function bootKey(asar: string, profile: string): string {
   const digest = (value: unknown) =>
@@ -132,6 +134,22 @@ export function splash(skeleton: Skeleton, bounds?: Electron.Rectangle): BaseWin
   }
   window.show();
   return window;
+}
+
+/** Loading Slack blocks this process, so let the splash's first frame out first. The GPU process has to be up for that. */
+export function whenDrawn(run: () => void): void {
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(limit);
+    run();
+  };
+  const limit = setTimeout(go, MAX_DRAW_MS);
+  app.once('gpu-info-update', () => {
+    console.log('[slick] window gpu up');
+    setTimeout(go, FRAME_MS);
+  });
 }
 
 /** Keeps the splash in front until the real window underneath has had time to draw its own outline. */
