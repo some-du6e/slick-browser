@@ -38,7 +38,7 @@ const launch = (b, verbose, prof) => new Promise((resolve) => {
   const read = (d) => { for (const line of String(d).split('\n')) {
     const m = /BENCH (\S+) (-?\d+)$/.exec(line.trim());
     if (m) out[m[1]] ??= Number(m[2]);
-    if (verbose && /^(BENCH|PAGE|NAV|PROF)|early nav/.test(line.trim())) console.log(`${b}| ${line.slice(0, 220)}`);
+    if (verbose && /^(BENCH|PAGE|NAV|OUTLINE)|\[slick\] (could|window)/.test(line.trim())) console.log(`${b}| ${line.slice(0, 220)}`);
     if (process.env.NATURAL) { if ((out['first-paint'] || out['client-paint']) && !out.fin) { out.fin = 0; setTimeout(finish, verbose ? 5000 : 600); } }
     else if (out['plugins-running'] || (['stock', 'bare', 'nojs'].includes(b) && out['first-paint'])) setTimeout(finish, verbose ? 7000 : 500);
   } };
