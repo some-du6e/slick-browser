@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        builds: ['stock,base,head', 'head,base,stock', 'base,head,stock']
+        builds: ['stock,head,head+js-flags=--no-flush-bytecode,head+enable-features=NetworkServiceInProcess2,head+disable-background-networking', 'head+disable-background-networking,head+enable-features=NetworkServiceInProcess2,head+js-flags=--no-flush-bytecode,head,stock']
         natural: ['1']
     steps:
       - uses: actions/checkout@v7
