@@ -5,6 +5,7 @@ const t0 = Number(process.env.BENCH_T0);
 const mark = (name, at = Date.now()) => console.log(`BENCH ${name} ${Math.round(at - t0)}`);
 app.whenReady().then(() => {
   mark('app-ready');
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://*.slack.com/api/*'] }, (_d, cb) => cb({ cancel: true }));
   session.defaultSession.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'probe.js') });
 });
 let forced = false;
@@ -20,7 +21,10 @@ app.on('web-contents-created', (_e, c) => {
 });
 app.on('browser-window-created', (_e, w) => {
   mark('window');
-  if (forced) return;
-  forced = true;
-  setImmediate(() => w.loadURL('https://app.slack.com/client/T00000000/C00000000').catch(() => {}));
+  // Signed out, Slack opens its first-run page; go to the client from there. API calls are blocked below.
+  w.webContents.on('did-navigate', () => {
+    if (forced) return;
+    forced = true;
+    setImmediate(() => { mark('client-load'); w.loadURL('https://app.slack.com/client/T00000000/C00000000').catch(() => {}); });
+  });
 });
