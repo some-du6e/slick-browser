@@ -6,11 +6,11 @@ const h = Buffer.alloc(100); readSync(fd, h, 0, 100, 0);
 const u = (i) => h.readUInt32BE(i * 4);
 const W = u(4), H = u(5), stride = u(12), off = u(0) + u(19) * 12, buf = Buffer.alloc(stride * H);
 export function grab() { readSync(fd, buf, 0, buf.length, off); return buf; }
-export function colours() {
+export function colours(min = 0.02) {
   grab(); const n = {}; let total = 0;
   for (let y = 5; y < H; y += 20) for (let x = 5; x < W; x += 20) { const c = buf.readUInt32LE(y * stride + x * 4) & 0xffffff; n[c] = (n[c] ?? 0) + 1; total++; }
   delete n[0]; // empty root window
-  return Object.values(n).filter((k) => k / total > 0.02).length;
+  return Object.values(n).filter((k) => k / total > min).length;
 }
 export function png(file) {
   grab(); const raw = Buffer.alloc((W * 3 + 1) * H);

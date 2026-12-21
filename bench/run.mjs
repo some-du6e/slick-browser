@@ -1,7 +1,7 @@
 import { colours, png } from './screen.mjs';
 mkdirSync('shots', { recursive: true });
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
@@ -25,14 +25,14 @@ const launch = (b, verbose, prof) => new Promise((resolve) => {
   const out = {};
   const t0 = Date.now();
   const child = spawn(electron, ['--no-sandbox', '-r', path.resolve('bench/hook.cjs'), b === 'stock' ? path.join(process.env.SLICK_SLACK_RESOURCES, 'app.asar') : path.resolve(b, 'dist/desktop'), ...(b === 'stock' ? [`--user-data-dir=${profiles[b]}`] : [])], {
-    detached: true, env: { ...process.env, BENCH_T0: String(t0), XDG_CONFIG_HOME: path.join(profiles[b], 'cfg'), ...(prof ? { BENCH_PROF: '1' } : {}), SLICK_HANDOFF_PROFILE: profiles[b], SLICK_CODE_UPDATES: '0' } });
+    detached: true, env: { ...process.env, BENCH_T0: String(t0), XDG_CONFIG_HOME: path.join(profiles[b], 'cfg'),  SLICK_HANDOFF_PROFILE: profiles[b], SLICK_CODE_UPDATES: '0' } });
   let done = false;
   const eye = setInterval(() => {
     const n = colours(), at = Date.now() - t0;
     if (n >= 1) out['px-window'] ??= at;
-    if (n >= 2 && !out['px-layout']) { out['px-layout'] = at; if (verbose) png(`shots/${b}-layout-${at}.png`); }
+    if (colours(0.1) >= 2 && !out['px-layout']) { out['px-layout'] = at; if (verbose) png(`shots/${prof ? 'later' : 'first'}-${b}-layout-${at}.png`); }
   }, 8);
-  const shots = verbose ? [600, 900, 1500, 3000].map((ms) => setTimeout(() => png(`shots/${b}-${ms}.png`), ms)) : [];
+  const shots = verbose ? [350, 450, 550, 650, 750, 900, 1200].map((ms) => setTimeout(() => png(`shots/${prof ? 'later' : 'first'}-${b}-${ms}.png`), ms)) : [];
   const finish = () => { if (done) return; done = true; clearTimeout(timer); clearInterval(eye); shots.forEach(clearTimeout); try { process.kill(-child.pid, 'SIGKILL'); } catch {} setTimeout(() => resolve(out), 400); };
   const timer = setTimeout(finish, verbose ? 14000 : 7000);
   const read = (d) => { for (const line of String(d).split('\n')) {
@@ -48,6 +48,12 @@ for (const b of builds) await launch(b, true); // warm-up, not counted
 for (let i = 0; i < rounds; i++) for (const b of [...builds.slice(i % builds.length), ...builds.slice(0, i % builds.length)]) runs[b].push(await launch(b, false));
 const med = (a) => { a = a.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? `${a[a.length >> 1]} (${a[0]}-${a.at(-1)}, n=${a.length})` : '-'; };
 const keys = [...new Set(builds.flatMap((b) => runs[b].flatMap(Object.keys)))].filter((k) => k !== 'fin');
+for (const b of builds) {
+  const f = path.join(profiles[b], 'slick/boot-skeleton.json');
+  console.log(`RESULT skeleton ${b} ${existsSync(f) ? readFileSync(f, 'utf8') : 'none'}`);
+  console.log(`RESULT each ${b} px-layout ${runs[b].map((r) => r['px-layout']).join(' ')}`);
+  await launch(b, true, true);
+}
 for (const [title, f] of [['spawn', (r, k) => r[k]], ['client-load', (r, k) => r[k] - r['client-load']]]) {
   console.log(`\nRESULT ms since ${title}, median (min-max)\nRESULT mark | ${builds.join(' | ')}`);
   for (const k of keys) console.log(`RESULT ${k} | ${builds.map((b) => med(runs[b].map((r) => f(r, k)))).join(' | ')}`);
