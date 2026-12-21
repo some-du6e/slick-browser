@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        builds: ['stock,head,first,first0', 'first0,first,head,stock']
+        builds: ['stock,first,firstany', 'firstany,first,stock']
         natural: ['1']
     steps:
       - uses: actions/checkout@v7
