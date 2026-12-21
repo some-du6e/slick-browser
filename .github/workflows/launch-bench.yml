@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        builds: ['stock,base,head', 'head,base,stock']
-        natural: ['', '1']
+        builds: ['stock,base,head,nowait,preload', 'preload,nowait,head,base,stock', 'nowait,stock,preload,base,head']
+        natural: ['']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7

@@ -37,3 +37,4 @@ for (const [title, f] of [['spawn', (r, k) => r[k]], ['client-load', (r, k) => r
   console.log(`\nRESULT ms since ${title}, median (min-max)\nRESULT mark | ${builds.join(' | ')}`);
   for (const k of keys) console.log(`RESULT ${k} | ${builds.map((b) => med(runs[b].map((r) => f(r, k)))).join(' | ')}`);
 }
+for (const b of builds) console.log(`RESULT each ${b} plugins ${runs[b].map((r) => r['plugins-running'] - r['client-load']).join(' ')} | style ${runs[b].map((r) => r['style-user'] - r['client-load']).join(' ')}`);
