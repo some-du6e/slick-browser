@@ -23,7 +23,11 @@ export function bootKey(asar: string, profile: string): string {
       .update(JSON.stringify(value) ?? '')
       .digest('hex')
       .slice(0, 12);
+  // Electron's fs shows an asar as a folder with a made-up time.
+  const { noAsar } = process;
+  process.noAsar = true;
   const { size, mtimeMs } = fs.statSync(asar);
+  process.noAsar = noAsar;
   const parts: Record<string, string> = {
     asar: digest([asar, size, mtimeMs]),
     electron: process.versions.electron,
