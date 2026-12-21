@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        builds: ['stock,head,quiet,nav', 'nav,quiet,head,stock', 'quiet,stock,nav,head']
+        builds: ['stock,base,head,nav', 'nav,head,base,stock', 'head,stock,nav,base']
         natural: ['1']
     steps:
       - uses: actions/checkout@v7
@@ -29,4 +29,8 @@ jobs:
           (curl -fsSLo slack.deb https://downloads.slack-edge.com/desktop-releases/linux/x64/4.53.304/slack-desktop-4.53.304-amd64.deb && dpkg-deb -x slack.deb slack) & c=$!
           wait $a; wait $b; wait $c
       - run: python3 bench/variants.py
-      - run: SEED=1 NATURAL=${{ matrix.natural }} BUILDS=${{ matrix.builds }} SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" xvfb-run -a node bench/run.mjs
+      - run: mkdir -p /tmp/fb && (Xvfb :77 -screen 0 1280x960x24 -fbdir /tmp/fb >/dev/null 2>&1 &) && sleep 2
+      - run: DISPLAY=:77 SEED=1 NATURAL=${{ matrix.natural }} BUILDS=${{ matrix.builds }} SLICK_SLACK_RESOURCES="$PWD/slack/usr/lib/slack/resources" node bench/run.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "shots-${{ strategy.job-index }}", path: shots }

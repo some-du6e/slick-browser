@@ -27,7 +27,7 @@ sub('src/desktop/patch.ts', "      try {\n        onWindow?.(window);\n      } c
             setImmediate(() => { if (!window.isDestroyed()) { early = load(url); early!.catch(() => {}); } });
             window.loadURL = (next: string, ...rest: any[]) => {
               window.loadURL = load;
-              console.log('[slick] early nav', early ? 'used' : 'unused', next === url);
+              console.log('[slick] early nav', early ? 'used' : 'unused', next === url, next.slice(0, 60));
               return early && next === url ? early : load(next, ...rest);
             };
           }

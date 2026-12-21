@@ -1,3 +1,5 @@
+import { colours, png } from './screen.mjs';
+mkdirSync('shots', { recursive: true });
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,9 +13,11 @@ for (const b of builds) {
   mkdirSync(path.join(profiles[b], 'slick'));
   writeFileSync(path.join(profiles[b], 'slick/settings.json'), b === 'notrackoff' ? '{"theme":"amoled","plugins":{"NoTrack":{"enabled":false}}}' : '{"theme":"amoled"}');
   if (process.env.SEED) {
-    const dir = path.join(profiles[b], b === 'stock' ? 'storage' : 'profile/storage');
+    for (const place of ['storage', 'profile/storage', 'cfg/SlackDevMode/storage', 'cfg/Slack/storage']) {
+    if (b !== 'stock' && place === 'storage') continue;
+    const dir = path.join(profiles[b], place);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, 'root-state.json'), JSON.stringify({ workspaces: { T00000000: { id: 'T00000000', order: 0, name: 'Bench', domain: 'bench', url: 'https://bench.slack.com/' } }, workspacesMeta: { selectedWorkspaceId: 'T00000000' } }));
+    writeFileSync(path.join(dir, 'root-state.json'), JSON.stringify({ workspaces: { T00000000: { id: 'T00000000', order: 0, name: 'Bench', domain: 'bench', url: 'https://bench.slack.com/' } }, workspacesMeta: { selectedWorkspaceId: 'T00000000' } })); }
   }
   writeFileSync(path.join(profiles[b], 'slick/custom.css'), 'body { --bench: 1 }');
 }
@@ -21,15 +25,21 @@ const launch = (b, verbose, prof) => new Promise((resolve) => {
   const out = {};
   const t0 = Date.now();
   const child = spawn(electron, ['--no-sandbox', '-r', path.resolve('bench/hook.cjs'), b === 'stock' ? path.join(process.env.SLICK_SLACK_RESOURCES, 'app.asar') : path.resolve(b, 'dist/desktop'), ...(b === 'stock' ? [`--user-data-dir=${profiles[b]}`] : [])], {
-    detached: true, env: { ...process.env, BENCH_T0: String(t0), ...(prof ? { BENCH_PROF: '1' } : {}), SLICK_HANDOFF_PROFILE: profiles[b], SLICK_CODE_UPDATES: '0' } });
+    detached: true, env: { ...process.env, BENCH_T0: String(t0), XDG_CONFIG_HOME: path.join(profiles[b], 'cfg'), ...(prof ? { BENCH_PROF: '1' } : {}), SLICK_HANDOFF_PROFILE: profiles[b], SLICK_CODE_UPDATES: '0' } });
   let done = false;
-  const finish = () => { if (done) return; done = true; clearTimeout(timer); try { process.kill(-child.pid, 'SIGKILL'); } catch {} setTimeout(() => resolve(out), 400); };
+  const eye = setInterval(() => {
+    const n = colours(), at = Date.now() - t0;
+    if (n >= 1) out['px-window'] ??= at;
+    if (n >= 2 && !out['px-layout']) { out['px-layout'] = at; if (verbose) png(`shots/${b}-layout-${at}.png`); }
+  }, 8);
+  const shots = verbose ? [600, 900, 1500, 3000].map((ms) => setTimeout(() => png(`shots/${b}-${ms}.png`), ms)) : [];
+  const finish = () => { if (done) return; done = true; clearTimeout(timer); clearInterval(eye); shots.forEach(clearTimeout); try { process.kill(-child.pid, 'SIGKILL'); } catch {} setTimeout(() => resolve(out), 400); };
   const timer = setTimeout(finish, verbose ? 14000 : 7000);
   const read = (d) => { for (const line of String(d).split('\n')) {
     const m = /BENCH (\S+) (-?\d+)$/.exec(line.trim());
     if (m) out[m[1]] ??= Number(m[2]);
     if (verbose && /^(BENCH|PAGE|NAV|PROF)|early nav/.test(line.trim())) console.log(`${b}| ${line.slice(0, 220)}`);
-    if (process.env.NATURAL) { if ((out['first-paint'] || out['client-paint']) && !out.fin) { out.fin = 0; setTimeout(finish, verbose ? 5000 : 500); } }
+    if (process.env.NATURAL) { if ((out['first-paint'] || out['client-paint']) && !out.fin) { out.fin = 0; setTimeout(finish, verbose ? 5000 : 600); } }
     else if (out['plugins-running'] || (['stock', 'bare', 'nojs'].includes(b) && out['first-paint'])) setTimeout(finish, verbose ? 7000 : 500);
   } };
   child.stdout.on('data', read); child.stderr.on('data', read); child.on('exit', finish);
@@ -38,7 +48,6 @@ for (const b of builds) await launch(b, true); // warm-up, not counted
 for (let i = 0; i < rounds; i++) for (const b of [...builds.slice(i % builds.length), ...builds.slice(0, i % builds.length)]) runs[b].push(await launch(b, false));
 const med = (a) => { a = a.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? `${a[a.length >> 1]} (${a[0]}-${a.at(-1)}, n=${a.length})` : '-'; };
 const keys = [...new Set(builds.flatMap((b) => runs[b].flatMap(Object.keys)))].filter((k) => k !== 'fin');
-for (const b of ['stock', 'head']) if (builds.includes(b)) await launch(b, true, true);
 for (const [title, f] of [['spawn', (r, k) => r[k]], ['client-load', (r, k) => r[k] - r['client-load']]]) {
   console.log(`\nRESULT ms since ${title}, median (min-max)\nRESULT mark | ${builds.join(' | ')}`);
   for (const k of keys) console.log(`RESULT ${k} | ${builds.map((b) => med(runs[b].map((r) => f(r, k)))).join(' | ')}`);
