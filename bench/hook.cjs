@@ -4,6 +4,18 @@ const path = require('path');
 const t0 = Number(process.env.BENCH_T0);
 const mark = (name, at = Date.now()) => console.log(`BENCH ${name} ${Math.round(at - t0)}`);
 mark('hook');
+let stopProf = () => {};
+if (process.env.BENCH_PROF) {
+  const S = new (require('inspector').Session)(); S.connect(); S.post('Profiler.enable'); S.post('Profiler.setSamplingInterval', { interval: 200 }); S.post('Profiler.start');
+  stopProf = () => { stopProf = () => {}; S.post('Profiler.stop', (_e, r) => {
+    const p = r.profile, by = new Map(p.nodes.map((n) => [n.id, n])), up = new Map(); for (const n of p.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+    const key = (n) => `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').slice(-2).join('/')}:${n.callFrame.lineNumber}:${n.callFrame.columnNumber}`;
+    const self = {}, incl = {};
+    p.samples.forEach((id, i) => { const d = p.timeDeltas[i] / 1000; self[key(by.get(id))] = (self[key(by.get(id))] ?? 0) + d;
+      const seen = new Set(); for (let x = id; x; x = up.get(x)) { const k = key(by.get(x)); if (!seen.has(k)) { seen.add(k); incl[k] = (incl[k] ?? 0) + d; } } });
+    for (const [t, m, n] of [['self', self, 22], ['incl', incl, 45]]) for (const [k, v] of Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n)) console.log(`PROF ${t} ${v.toFixed(1)} ${k}`);
+  }); };
+}
 const M = require('module'); const load = M._load;
 M._load = function (r, ...a) {
   const slack = typeof r === 'string' && /app\.asar$|main\.bundle\.cjs$/.test(r); if (slack) mark('slack-require');
@@ -33,7 +45,7 @@ app.on('web-contents-created', (_e, c) => {
 app.on('browser-window-created', (_e, w) => {
   mark('window');
   const L = w.loadURL.bind(w); let first = true;
-  w.loadURL = (...x) => { if (first) { first = false; mark('first-load'); } return L(...x); };
+  w.loadURL = (...x) => { if (first) { first = false; mark('first-load'); stopProf(); } return L(...x); };
   w.webContents.once('did-start-navigation', () => mark('first-nav'));
   w.webContents.once('did-navigate', () => mark('first-response'));
   w.webContents.once('dom-ready', () => mark('first-dom'));
