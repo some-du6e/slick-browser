@@ -9,7 +9,7 @@ const profiles = {};
 for (const b of builds) {
   profiles[b] = mkdtempSync(path.join(os.tmpdir(), `slick-${b}-`));
   mkdirSync(path.join(profiles[b], 'slick'));
-  writeFileSync(path.join(profiles[b], 'slick/settings.json'), '{"theme":"amoled"}');
+  writeFileSync(path.join(profiles[b], 'slick/settings.json'), b === 'notrackoff' ? '{"theme":"amoled","plugins":{"NoTrack":{"enabled":false}}}' : '{"theme":"amoled"}');
   writeFileSync(path.join(profiles[b], 'slick/custom.css'), 'body { --bench: 1 }');
 }
 const launch = (b, verbose) => new Promise((resolve) => {
@@ -19,12 +19,12 @@ const launch = (b, verbose) => new Promise((resolve) => {
     detached: true, env: { ...process.env, BENCH_T0: String(t0), SLICK_HANDOFF_PROFILE: profiles[b], SLICK_CODE_UPDATES: '0' } });
   let done = false;
   const finish = () => { if (done) return; done = true; clearTimeout(timer); try { process.kill(-child.pid, 'SIGKILL'); } catch {} setTimeout(() => resolve(out), 400); };
-  const timer = setTimeout(finish, 7000);
+  const timer = setTimeout(finish, verbose ? 14000 : 7000);
   const read = (d) => { for (const line of String(d).split('\n')) {
     const m = /BENCH (\S+) (-?\d+)$/.exec(line.trim());
     if (m) out[m[1]] ??= Number(m[2]);
-    if (verbose && /^(BENCH|PAGE|NAV)|rror/.test(line.trim())) console.log(`${b}| ${line.slice(0, 220)}`);
-    if (out['plugins-running'] || (['stock', 'bare', 'nojs'].includes(b) && out['first-paint'])) setTimeout(finish, 500);
+    if (verbose && /^(BENCH|PAGE|NAV)/.test(line.trim())) console.log(`${b}| ${line.slice(0, 220)}`);
+    if (out['plugins-running'] || (['stock', 'bare', 'nojs'].includes(b) && out['first-paint'])) setTimeout(finish, verbose ? 7000 : 500);
   } };
   child.stdout.on('data', read); child.stderr.on('data', read); child.on('exit', finish);
 });

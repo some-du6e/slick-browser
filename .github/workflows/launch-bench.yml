@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        builds: ['stock,head,marks,nojs', 'stock,head,late,bare']
+        builds: ['stock,base,head,notrackoff', 'notrackoff,head,base,stock']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
