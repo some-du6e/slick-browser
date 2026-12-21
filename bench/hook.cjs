@@ -3,6 +3,12 @@ const { app, session } = require('electron');
 const path = require('path');
 const t0 = Number(process.env.BENCH_T0);
 const mark = (name, at = Date.now()) => console.log(`BENCH ${name} ${Math.round(at - t0)}`);
+mark('hook');
+const M = require('module'); const load = M._load;
+M._load = function (r, ...a) {
+  const slack = typeof r === 'string' && /app\.asar$|main\.bundle\.cjs$/.test(r); if (slack) mark('slack-require');
+  try { return load.call(this, r, ...a); } finally { if (slack) mark('slack-required'); }
+};
 app.whenReady().then(() => {
   mark('app-ready');
   const seen = {};
@@ -26,6 +32,11 @@ app.on('web-contents-created', (_e, c) => {
 });
 app.on('browser-window-created', (_e, w) => {
   mark('window');
+  const L = w.loadURL.bind(w); let first = true;
+  w.loadURL = (...x) => { if (first) { first = false; mark('first-load'); } return L(...x); };
+  w.webContents.once('did-start-navigation', () => mark('first-nav'));
+  w.webContents.once('did-navigate', () => mark('first-response'));
+  w.webContents.once('dom-ready', () => mark('first-dom'));
   w.once('show', () => mark('shown'));
   if (w.isVisible()) mark('shown');
   // Signed out, Slack opens its first-run page; go to the client from there. API calls are blocked below.
