@@ -26,7 +26,7 @@ const launch = (b, verbose, prof, trace) => new Promise((resolve) => {
   const out = {};
   const t0 = Date.now();
   const child = spawn(electron, ['--no-sandbox', ...flags(b), '-r', path.resolve('bench/hook.cjs'), real(b) === 'stock' ? path.join(process.env.SLICK_SLACK_RESOURCES, 'app.asar') : path.resolve(real(b), 'dist/desktop'), ...(real(b) === 'stock' ? [`--user-data-dir=${profiles[b]}`] : [])], {
-    detached: true, env: { ...process.env, BENCH_T0: String(t0), ...(trace ? { BENCH_TRACE: path.resolve(`shots/${b}.trace.json`) } : {}), XDG_CONFIG_HOME: path.join(profiles[b], 'cfg'),  SLICK_HANDOFF_PROFILE: profiles[b], SLICK_CODE_UPDATES: '0' } });
+    detached: true, env: { ...process.env, ...(prof ? { NODE_DEBUG_NATIVE: 'COMPILE_CACHE' } : {}), BENCH_T0: String(t0), ...(trace ? { BENCH_TRACE: path.resolve(`shots/${b}.trace.json`) } : {}), XDG_CONFIG_HOME: path.join(profiles[b], 'cfg'),  SLICK_HANDOFF_PROFILE: profiles[b], SLICK_CODE_UPDATES: '0' } });
   let done = false;
   const eye = setInterval(() => {
     const n = colours(), at = Date.now() - t0;
@@ -38,9 +38,9 @@ const launch = (b, verbose, prof, trace) => new Promise((resolve) => {
   out.t0 = t0;
   const timer = setTimeout(finish, trace ? 30000 : verbose ? 14000 : 7000);
   const read = (d) => { for (const line of String(d).split('\n')) {
-    const m = /BENCH (\S+) (-?\d+)$/.exec(line.trim());
+    const m = /BENCH (\S+) (-?\d+)(?: \(.*\))?$/.exec(line.trim());
     if (m) out[m[1]] ??= Number(m[2]);
-    if (verbose && /^(BENCH|PAGE|NAV|OUTLINE)|\[slick\] (could|window)/.test(line.trim())) console.log(`${b}| ${line.slice(0, 220)}`);
+    if (verbose && /^(BENCH|PAGE|NAV|OUTLINE)|compile cache.*app\.asar.*(accept|reject|success|hit|miss)|\[slick\] (could|window)/.test(line.trim())) console.log(`${b}| ${line.slice(0, 220)}`);
     if (process.env.NATURAL) { if ((trace ? out['trace-done'] : out['first-paint'] || out['client-paint']) && !out.fin) { out.fin = 0; setTimeout(finish, verbose ? 5000 : 600); } }
     else if (out['plugins-running'] || (['stock', 'bare', 'nojs'].includes(b) && out['first-paint'])) setTimeout(finish, verbose ? 7000 : 500);
   } };

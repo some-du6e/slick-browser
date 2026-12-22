@@ -7,11 +7,11 @@ permissions:
 jobs:
   bench:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        builds: ['stock,head,first', 'first,head,stock']
+        builds: ['stock,head,headcc,headv8,first,firstcc', 'firstcc,first,headv8,headcc,head,stock']
         natural: ['1']
     steps:
       - uses: actions/checkout@v7
