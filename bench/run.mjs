@@ -26,7 +26,7 @@ const launch = (b, verbose, prof, trace) => new Promise((resolve) => {
   const out = {};
   const t0 = Date.now();
   const child = spawn(electron, ['--no-sandbox', ...flags(b), '-r', path.resolve('bench/hook.cjs'), real(b) === 'stock' ? path.join(process.env.SLICK_SLACK_RESOURCES, 'app.asar') : path.resolve(real(b), 'dist/desktop'), ...(real(b) === 'stock' ? [`--user-data-dir=${profiles[b]}`] : [])], {
-    detached: true, env: { ...process.env, ...(prof ? { NODE_DEBUG_NATIVE: 'COMPILE_CACHE' } : {}), BENCH_T0: String(t0), ...(trace ? { BENCH_TRACE: path.resolve(`shots/${b}.trace.json`) } : {}), XDG_CONFIG_HOME: path.join(profiles[b], 'cfg'),  SLICK_HANDOFF_PROFILE: profiles[b], SLICK_CODE_UPDATES: '0' } });
+    detached: true, env: { ...process.env, BENCH_T0: String(t0), ...(trace ? { BENCH_TRACE: path.resolve(`shots/${b}.trace.json`) } : {}), XDG_CONFIG_HOME: path.join(profiles[b], 'cfg'),  SLICK_HANDOFF_PROFILE: profiles[b], SLICK_CODE_UPDATES: '0' } });
   let done = false;
   const eye = setInterval(() => {
     const n = colours(), at = Date.now() - t0;
